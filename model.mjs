@@ -33,7 +33,23 @@ export const example=()=>({
   ['A01',3,5,'Orchestra','交响乐团'],['A01',4,6,'Open rehearsal','公开排练'],
   ['A02',0,4,'Chamber choir','室内合唱'],['A02',2,4,'Voice lesson','声乐课'],
   ['A03',0,2,'Sound check','试音'],['B01',0,4,'Violin class','小提琴课'],
-  ['B02',0,1,'Music class','音乐课'],['P02',0,4,'Practice','练琴'],['P04',0,5,'Piano duo','钢琴二重奏']
+  ['B02',0,1,'Music class','音乐课'],['P02',0,4,'Practice','练琴'],['P04',0,5,'Piano duo','钢琴二重奏'],
+  ['A03',0,5,'Jazz trio','爵士三重奏'],['P01',0,1,'Practice','练琴'],['A02',0,1,'Choir','合唱'],
+  ['P03',0,4,'Sight reading','视奏'],['B02',0,4,'Theory','乐理'],['B02',0,6,'Percussion','打击乐'],
+  ['B01',1,0,'Violin class','小提琴课'],['A02',1,2,'Choir','合唱'],['B02',1,2,'Theory','乐理'],
+  ['P01',1,2,'Practice','练琴'],['P04',1,2,'Piano duo','钢琴二重奏'],['P01',1,4,'Practice','练琴'],
+  ['A03',1,5,'Bass lesson','贝斯课'],['B01',1,5,'Viola lesson','中提琴课'],['B02',1,6,'Theory','乐理'],
+  ['A01',2,1,'Chamber music','室内乐'],['A03',2,1,'Jazz band','爵士乐队'],['P02',2,3,'Practice','练琴'],
+  ['P03',2,4,'Practice','练琴'],['A01',2,4,'Orchestra','交响乐团'],['B02',2,4,'Theory','乐理'],
+  ['A02',2,5,'Choir','合唱'],['B01',2,5,'Cello class','大提琴课'],['P01',2,5,'Practice','练琴'],
+  ['B02',2,5,'Percussion','打击乐'],['P04',2,5,'Piano duo','钢琴二重奏'],['A03',2,5,'Jazz trio','爵士三重奏'],
+  ['P02',3,0,'Scales','音阶'],['A03',3,3,'Jazz band','爵士乐队'],['A02',3,3,'Choir','合唱'],
+  ['B01',3,4,'Viola lesson','中提琴课'],['P01',3,5,'Scales','音阶'],['P02',3,5,'Practice','练琴'],
+  ['A03',3,6,'Sound check','试音'],['P04',3,7,'Practice','练琴'],['B02',4,0,'Theory','乐理'],
+  ['P01',4,2,'Practice','练琴'],['A01',4,3,'String section','弦乐声部排练'],['A02',4,4,'Choir','合唱'],
+  ['P03',4,4,'Practice','练琴'],['A02',4,6,'Chamber choir','室内合唱'],['B01',4,6,'Violin class','小提琴课'],
+  ['A03',4,6,'Jazz band','爵士乐队'],['P02',4,6,'Sight reading','视奏'],['P04',4,6,'Practice','练琴'],
+  ['P01',4,6,'Practice','练琴'],['B02',4,6,'Percussion','打击乐'],['B01',4,7,'Cello class','大提琴课']
  ].map(([room,day,slot,en,zh])=>({room,day,slot,en,zh})),cart:{}
 })
 export function free(state,id){
@@ -42,9 +58,10 @@ export function free(state,id){
   .reduce((n,r)=>r.id===id?n+r.left:n,0)
 }
 export const at=(state,room,day,slot)=>state.bookings.find(e=>e.room===room&&e.day===day&&e.slot===slot)
-export function book(state,room,day,slot,title){
- if(!title.trim()||!rooms.some(r=>r.id===room)||!Number.isInteger(day)||day<0||day>4||!slots[slot]||at(state,room,day,slot))return false
- state.bookings.push({room,day,slot,en:title.trim(),zh:title.trim(),mine:true})
+export function book(state,room,day,slot,title,length=1){
+ if(!title.trim()||!rooms.some(r=>r.id===room)||!openRooms(state,[room],day,slot,length).length)return false
+ const series=[room,day,slot].join('-')
+ for(let i=0;i<length;i++)state.bookings.push({room,day,slot:slot+i,en:title.trim(),zh:title.trim(),mine:true,series})
  return true
 }
 export function checkout(state,place){
@@ -58,5 +75,39 @@ export function giveBack(loan,counts){
  const changes=loan.lines.map(r=>counts[r.id]??0)
  if(!changes.some(Boolean)||changes.some((n,i)=>!Number.isInteger(n)||n<0||n>loan.lines[i].left))return false
  loan.lines.forEach((r,i)=>r.left-=changes[i])
+ return true
+}
+
+// The sample campus has two teaching wings and a practice suite.
+export const scopes = [
+ ['all','All rooms','全部空间',rooms.map(r=>r.id)],
+ ['piano','Piano studios','琴房',rooms.filter(r=>r.type==='piano').map(r=>r.id)],
+ ['class','Classrooms','音乐教室',['B01','B02']],
+ ['ensemble','Rehearsal','排练空间',['A01','A02','A03']],
+ ['A','Wing A','A 座',['A01','A02','A03']],
+ ['B','Wing B','B 座',['B01','B02','P01','P02','P03','P04']]
+]
+export function consecutive(start,length){
+ if(!Number.isInteger(start)||!Number.isInteger(length)||start<0||length<1||start+length>slots.length)return false
+ for(let i=start+1;i<start+length;i++){
+  if(slots[i].slice(3)!==slots[i-1].slice(3)||parseInt(slots[i])!==parseInt(slots[i-1])+1)return false
+ }
+ return true
+}
+export function openRooms(state,ids,day,start,length=1){
+ if(!consecutive(start,length)||!Number.isInteger(day)||day<0||day>4)return []
+ const busy=new Set(state.bookings.filter(b=>b.day===day&&b.slot>=start&&b.slot<start+length).map(b=>b.room))
+ return ids.filter(id=>!busy.has(id))
+}
+export function organizer(event){
+ return event.mine?'You':event.lead||rooms.find(r=>r.id===event.room)?.lead
+}
+export function matches(event,person,query){
+ const term=query.trim().toLowerCase()
+ return (!person||organizer(event)===person)&&[event.en,event.zh].some(title=>title.toLowerCase().includes(term))
+}
+export function cancelBooking(state,event){
+ if(!event?.mine||!state.bookings.includes(event))return false
+ state.bookings=state.bookings.filter(b=>b!==event&&!(event.series&&b.mine&&b.series===event.series))
  return true
 }

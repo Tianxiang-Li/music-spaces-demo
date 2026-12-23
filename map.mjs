@@ -53,3 +53,12 @@ export function floorMap(state,id,day,slot){
  return '<svg class="floor" viewBox="0 0 903 566" aria-label="Campus · 校园"><g class="buildings">'+
  rooms.map((r,i)=>block(r,i,r.id===id,!!at(state,r.id,day,slot))).join('')+'</g></svg>'
 }
+
+// A flat index uses the same geometry as the illustrated campus.
+export function locator(ids,occupied,matched){
+ return '<svg class="locator" viewBox="0 0 640 490" aria-hidden="true">'+plan.map(([x,y,w,h],i)=>{
+  const id=rooms[i].id
+  const color=!ids.includes(id)?'#e7e0d5':matched.includes(id)?'#edbc56':occupied.includes(id)?'#923727':'#fffdf7'
+  return rect(x,y,w,h,color,10)
+ }).join('')+'</svg>'
+}

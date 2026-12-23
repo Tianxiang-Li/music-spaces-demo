@@ -34,3 +34,31 @@ test('cross-room checkout and partial returns conserve each stock balance',()=>{
  assert.equal(giveBack(loan,{0:1}),false)
  assert.deepEqual([free(s,0),free(s,5)],[42,3])
 })
+
+import {scopes,openRooms,cancelBooking,consecutive,matches} from '../model.mjs'
+test('a two-hour booking is atomic, including cancellation',()=>{
+ const s=example()
+ assert.equal(book(s,'A01',0,4,'Quartet',2),true)
+ assert.equal(book(s,'A01',0,4,'Another'),false)
+ assert.equal(at(s,'A01',0,5).en,'Quartet')
+ assert.equal(cancelBooking(s,at(s,'A01',0,5)),true)
+ assert.equal(at(s,'A01',0,4),undefined)
+ assert.equal(cancelBooking(s,at(s,'A01',0,6)),false)
+ assert.equal(book(s,'A01',0,5,'Overlaps second hour',2),false)
+ assert.equal(at(s,'A01',0,5),undefined)
+})
+test('no joining across lunch, days or rooms',()=>{
+ const s=example()
+ assert.equal(consecutive(3,2),false)
+ assert.equal(consecutive(7,2),false)
+ assert.equal(book(s,'A01',0,3,'Lunch',2),false)
+ assert.deepEqual(openRooms(s,['A02','A03'],0,4,2),[])
+ assert.deepEqual(openRooms(s,['A01','A02','A03'],0,4,2),['A01'])
+ assert.ok(scopes.every(x=>x[3].length===new Set(x[3]).size))
+})
+test('activity matches include both languages and respect organizer',()=>{
+ const event=at(example(),'A01',0,6)
+ assert.ok(matches(event,'Alex Reed','SYMPHONY'))
+ assert.ok(matches(event,'','交响'))
+ assert.ok(!matches(event,'Mira Lane','交响'))
+})
